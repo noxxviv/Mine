@@ -127,10 +127,11 @@
   <div class="buttons">
     <button id="musicBtn" type="button">🎵 أغنية مهداة إلك ♡</button>
     <button id="nightBtn" type="button">🌙 ليل</button>
+    <button id="seasonBtn" type="button">🌸 ربيع</button>
   </div>
 </div>
 
-<div class="hint" id="hint">افتحي الهدية 🎁 · والمسي القطة 🐾</div>
+<div class="hint" id="hint">افتحي الهدية 🎁 · المسّي القطة أو أي مكان لتمشي إليه 🐾</div>
 <div class="bubble" id="bubble"></div>
 
 <div id="song">
@@ -491,6 +492,8 @@ cat.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
 cat.position.set(3.8, C / 2, 2.6);
 cat.rotation.y = -0.1;
 world.add(cat);
+let catTarget = null;                          // نقطة المشي التي اختارتها بلمستها
+const catPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 /* ---------- القلوب ---------- */
 const heartShape = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000'];
@@ -637,7 +640,7 @@ controls.addEventListener('start', () => {
 });
 controls.addEventListener('end', () => resume = setTimeout(() => controls.autoRotate = true, 4000));
 
-// لمسة (وليست سحباً) على القطة
+// لمسة (وليست سحباً): القطة تُدلَّع، واللمسة على الأرضية تجعلها تمشي إلى هناك
 const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
 let down = null;
 renderer.domElement.addEventListener('pointerdown', e => down = { x: e.clientX, y: e.clientY });
@@ -645,8 +648,16 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return;
   pointer.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(pointer, camera);
-  if (ray.intersectObject(gift, true).length) openGift();
-  else if (ray.intersectObject(cat, true).length) { loveBurst(); catSays(); }
+  if (ray.intersectObject(gift, true).length) { catTarget = null; openGift(); }
+  else if (ray.intersectObject(cat, true).length) { catTarget = null; loveBurst(); catSays(); }
+  else {
+    const hit = new THREE.Vector3();
+    if (ray.ray.intersectPlane(catPlane, hit)) {
+      const len = Math.hypot(hit.x, hit.z);
+      if (len > 8.5) { hit.x *= 8.5 / len; hit.z *= 8.5 / len; }   // لا تمشِ خارج الجزيرة
+      catTarget = hit;
+    }
+  }
 });
 
 /* ---------- صندوق الهدية ---------- */
@@ -838,6 +849,34 @@ function gatherName() { gatherRequested = true; }
 const since = new Date(2026, 10, 30, 21, 26, 0);
 const dayColors = { sky: new THREE.Color(0xfff4fa), ground: new THREE.Color(0xc9a0d0), sun: new THREE.Color(0xffe2c4), name: new THREE.Color('#8e3f9e') };
 const nightColors = { sky: new THREE.Color('#a99bff'), ground: new THREE.Color('#4a3270'), sun: new THREE.Color('#b9c4ff'), name: new THREE.Color('#ffe6a8') };
+
+/* ---------- فصول السنة ---------- */
+const SEASONS = [
+  { icon: '🌸', name: 'ربيع', skyC: new THREE.Color('#fff4fa'), groundC: new THREE.Color('#c9a0d0'), sunC: new THREE.Color('#ffe2c4'), nameC: new THREE.Color('#8e3f9e'), tintC: new THREE.Color('#ffffff'), fxC: new THREE.Color('#ffb7d9'), fxOpacity: .85, fxSpeed: 1,
+    bg: 'linear-gradient(180deg, #b9a7e6 0%, #d9bdea 30%, #f6c6d6 58%, #ffcfb0 82%, #ffe3c4 100%)' },
+  { icon: '☀️', name: 'صيف', skyC: new THREE.Color('#eaf7ff'), groundC: new THREE.Color('#a8dba8'), sunC: new THREE.Color('#fff3d0'), nameC: new THREE.Color('#7a4a9e'), tintC: new THREE.Color('#fff6e0'), fxC: new THREE.Color('#fff3b0'), fxOpacity: .22, fxSpeed: .5,
+    bg: 'linear-gradient(180deg, #8ec9ee 0%, #aee0f7 35%, #d8f2e4 70%, #ffedbe 100%)' },
+  { icon: '🍂', name: 'خريف', skyC: new THREE.Color('#ffe9c9'), groundC: new THREE.Color('#d99a5b'), sunC: new THREE.Color('#ffc07a'), nameC: new THREE.Color('#8a4a6e'), tintC: new THREE.Color('#ffe2c4'), fxC: new THREE.Color('#ff9a3c'), fxOpacity: .9, fxSpeed: 1.4,
+    bg: 'linear-gradient(180deg, #b98aa6 0%, #e0a37e 35%, #f7bd8a 68%, #ffd9a0 100%)' },
+  { icon: '❄️', name: 'شتا', skyC: new THREE.Color('#edf3ff'), groundC: new THREE.Color('#b9c8e8'), sunC: new THREE.Color('#e2ecff'), nameC: new THREE.Color('#5a5aa8'), tintC: new THREE.Color('#e8f0ff'), fxC: new THREE.Color('#ffffff'), fxOpacity: .95, fxSpeed: 1.2,
+    bg: 'linear-gradient(180deg, #aebfe0 0%, #c9d8ee 35%, #e4edf8 70%, #f7fbff 100%)' },
+];
+let seasonIdx = 0;
+const seasonBtn = document.getElementById('seasonBtn');
+seasonBtn.onclick = () => {
+  seasonIdx = (seasonIdx + 1) % SEASONS.length;
+  const s = SEASONS[seasonIdx];
+  seasonBtn.textContent = s.icon + ' ' + s.name;
+  document.body.style.background = s.bg;
+  document.documentElement.style.background = s.bg;
+};
+/* جسيمات الموسم: بتلات ربيع، ذرّات صيف خفيفة، أوراق خريف، ثلج شتاء */
+const FXN = 220, fxPos = new Float32Array(FXN * 3), fxSeed = [];
+for (let i = 0; i < FXN; i++) { fxPos[i * 3] = rand(-16, 16); fxPos[i * 3 + 1] = rand(0, 22); fxPos[i * 3 + 2] = rand(-16, 16); fxSeed.push(rand(0, Math.PI * 2)); }
+const fxGeo = new THREE.BufferGeometry();
+fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3));
+const seasonFx = new THREE.Points(fxGeo, new THREE.PointsMaterial({ color: '#ffb7d9', size: .35, transparent: true, opacity: .85, depthWrite: false }));
+scene.add(seasonFx);
 const projected = new THREE.Vector3();
 let lastSecond = -1;
 function updateExtras(t, dt) {
@@ -856,6 +895,20 @@ function updateExtras(t, dt) {
   night += ((isNight ? 1 : 0) - night) * Math.min(1, dt * 1.8);
   document.getElementById('night').style.opacity = night;
   document.getElementById('moon').style.opacity = night;
+  // الفصل: انتقال ناعم للألوان والجسيمات نحو الفصل المختار
+  const sp = SEASONS[seasonIdx], sk = 1 - Math.exp(-dt * 1.6);
+  dayColors.sky.lerp(sp.skyC, sk); dayColors.ground.lerp(sp.groundC, sk);
+  dayColors.sun.lerp(sp.sunC, sk); dayColors.name.lerp(sp.nameC, sk);
+  voxelMat.color.lerp(sp.tintC, sk);
+  seasonFx.material.color.lerp(sp.fxC, sk);
+  seasonFx.material.opacity += (sp.fxOpacity - seasonFx.material.opacity) * sk;
+  for (let i = 0; i < FXN; i++) {
+    const j = i * 3;
+    fxPos[j + 1] -= dt * sp.fxSpeed * (1.1 + Math.sin(fxSeed[i]) * 0.4);
+    fxPos[j] += Math.sin(t * 1.3 + fxSeed[i]) * dt * 0.7;
+    if (fxPos[j + 1] < 0) { fxPos[j + 1] = 22; fxPos[j] = rand(-16, 16); }
+  }
+  fxGeo.attributes.position.needsUpdate = true;
   hemi.color.lerpColors(dayColors.sky, nightColors.sky, night);
   hemi.groundColor.lerpColors(dayColors.ground, nightColors.ground, night);
   hemi.intensity = 2.1 - night * 0.8;
@@ -921,7 +974,22 @@ renderer.setAnimationLoop(() => {
   });
   bell.rotation.z = Math.sin(t * 3) * 0.15;
   hop = Math.max(0, hop - dt * 1.3);
-  cat.position.y = C / 2 + Math.abs(Math.sin(hop * Math.PI * 2)) * hop * 1.6;
+  let walking = false;
+  if (catTarget) {
+    const dx = catTarget.x - cat.position.x, dz = catTarget.z - cat.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.12) { catTarget = null; loveBurst(cat.position, 3.0, 5); catSays(); }
+    else {
+      walking = true;
+      const step = Math.min(dist, dt * 3.4);
+      cat.position.x += dx / dist * step;
+      cat.position.z += dz / dist * step;
+      let dy = Math.atan2(dx, dz) - cat.rotation.y;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      cat.rotation.y += dy * Math.min(1, dt * 7);
+    }
+  }
+  cat.position.y = C / 2 + Math.abs(Math.sin(hop * Math.PI * 2)) * hop * 1.6 + (walking ? Math.abs(Math.sin(t * 11)) * 0.14 : 0);
 
   roses.forEach((r, i) => r.scale.setScalar(1 + Math.sin(t * 1.5 + i) * 0.025));
 
