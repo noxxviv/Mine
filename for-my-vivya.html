@@ -2,6 +2,7 @@
 <html lang="ar">
 <head>
 <meta charset="UTF-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>for my vivya ♡</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -704,11 +705,34 @@ const musicBtn = document.getElementById('musicBtn');
 let player, playerReady = false, musicOn = false, pending = null;
 
 window.onYouTubeIframeAPIReady = () => {
+  /* نبني الـ iframe بأنفسنا مع referrerpolicy قبل التحميل: خطأ يوتيوب 153
+     يظهر لما طلب المشغّل يوصل بدون Referer، والخاصية على الـ iframe هي اللي تضمن إرساله */
+  let embedOrigin = '';
+  try {
+    if (/^https?:\/\//.test(location.origin)) embedOrigin = location.origin;
+    else if (document.referrer) embedOrigin = new URL(document.referrer).origin;
+  } catch (e) { /* ملف محلي: نعتمد على referrerpolicy + رابط الاحتياط */ }
+  const iframe = document.createElement('iframe');
+  iframe.id = 'ytplayer';
+  iframe.width = '220';
+  iframe.height = '200';
+  iframe.title = 'Something About You — Eyedress ft. Dent May';
+  iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  iframe.setAttribute('allow', 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share');
+  iframe.allowFullscreen = true;
+  iframe.src = 'https://www.youtube-nocookie.com/embed/' + SONG_ID +
+    '?enablejsapi=1&playsinline=1&rel=0&start=' + PART_START +
+    (embedOrigin ? '&origin=' + encodeURIComponent(embedOrigin) : '');
+  document.getElementById('ytplayer').replaceWith(iframe);
+
   player = new YT.Player('ytplayer', {
-    width: 220, height: 200, videoId: SONG_ID,
-    playerVars: { playsinline: 1, rel: 0, start: PART_START },
     events: {
-      onReady: () => { playerReady = true; if (pending !== null) playSong(pending); },
+      onReady: () => {
+        playerReady = true;
+        // حارس: إذا ضل المشغّل بحالة «لم يبدأ» (مثل خطأ 153 اللي يظهر كرسالة فوق الفيديو بدون حدث خطأ)، نعرض رابط اليوتيوب المباشر بدل مشغّل خربان
+        setTimeout(() => { if (!musicOn && player.getPlayerState() === -1) songPanel.classList.add('failed'); }, 8000);
+        if (pending !== null) playSong(pending);
+      },
       onStateChange: e => {
         if (e.data === YT.PlayerState.ENDED) playSong(true);
         musicOn = e.data === YT.PlayerState.PLAYING;

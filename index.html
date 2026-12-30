@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>vivyan</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Three luminous pink peonies form out of darkness, built from light and the letters of one name.">
@@ -1177,12 +1178,39 @@ function start() {
   function fail() { panel.classList.add('failed'); }
 
   window.onYouTubeIframeAPIReady = function () {
+    /* Build the iframe ourselves, with referrerpolicy set BEFORE it loads:
+       YouTube Error 153 ("Video player configuration error") fires when the
+       embed request carries no Referer/origin identification, and the
+       attribute on the iframe is what guarantees it is sent. The privacy-
+       enhanced (nocookie) host is used as well. */
+    var embedOrigin = '';
+    try {
+      if (/^https?:\/\//.test(location.origin)) embedOrigin = location.origin;
+      else if (document.referrer) embedOrigin = new URL(document.referrer).origin;
+    } catch (e) { /* local file / sandboxed frame: rely on referrerpolicy + fallback link */ }
+    var iframe = document.createElement('iframe');
+    iframe.id = 'ytplayer';
+    iframe.width = '220';
+    iframe.height = '200';
+    iframe.title = 'Something About You — Eyedress ft. Dent May';
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    iframe.setAttribute('allow', 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share');
+    iframe.allowFullscreen = true;
+    iframe.src = 'https://www.youtube-nocookie.com/embed/' + SONG_ID +
+      '?enablejsapi=1&playsinline=1&rel=0&start=' + PART_START +
+      (embedOrigin ? '&origin=' + encodeURIComponent(embedOrigin) : '');
+    document.getElementById('ytplayer').replaceWith(iframe);
+
     player = new YT.Player('ytplayer', {
-      width: 220, height: 200, videoId: SONG_ID,
-      playerVars: { playsinline: 1, rel: 0, start: PART_START },
       events: {
         onReady: function () {
           ready = true;
+          /* Watchdog: if the player never leaves "unstarted" (e.g. an Error 153
+             overlay shown without an onError event), swap in the direct
+             YouTube link instead of leaving a broken player. */
+          setTimeout(function () {
+            if (!playing && player.getPlayerState() === -1) fail();
+          }, 8000);
           if (pending !== null) { var fromPart = pending; pending = null; play(fromPart); }
         },
         onStateChange: function (e) {
