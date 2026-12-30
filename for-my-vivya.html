@@ -127,12 +127,12 @@
 
 <div id="song">
   <div class="song-bar">
-    <button id="partBtn" type="button">✨ من الأول ♡</button>
+    <button id="partBtn" type="button">✨ المقطع المهدى ♡</button>
     <button id="hideSong" type="button" aria-label="إغلاق">✕</button>
   </div>
   <p class="song-note">أغنية مهداة لفيفيان ♡<br>she looks just like a dream</p>
   <div id="ytplayer"></div>
-  <a href="https://www.youtube.com/watch?v=XSzMpmmmf9o" target="_blank" rel="noopener">اسمعي هديتك على يوتيوب ♡</a>
+  <a href="https://www.youtube.com/watch?v=XSzMpmmmf9o&t=42s" target="_blank" rel="noopener">اسمعي هديتك على يوتيوب ♡</a>
 </div>
 
 <div id="letter">
@@ -701,7 +701,7 @@ function catSays() {
 
 /* ---------- أغنية مهداة لفيفيان: She looks just like a dream (Something About You) (مشغّل يوتيوب الرسمي) ---------- */
 const SONG_ID = 'XSzMpmmmf9o';
-const PART_START = 0;          // من بداية الغنية المهداة
+const PART_START = 42;          // من الثانية 42 — المقطع المهدى
 const songPanel = document.getElementById('song');
 const musicBtn = document.getElementById('musicBtn');
 let player, playerReady = false, musicOn = false, pending = null;
@@ -713,7 +713,8 @@ window.onYouTubeIframeAPIReady = () => {
   try {
     if (/^https?:\/\//.test(location.origin)) embedOrigin = location.origin;
     else if (document.referrer) embedOrigin = new URL(document.referrer).origin;
-  } catch (e) { /* ملف محلي: نعتمد على referrerpolicy + رابط الاحتياط */ }
+  } catch (e) { /* ملف محلي */ }
+  if (!embedOrigin) embedOrigin = 'https://www.youtube-nocookie.com';   // الملف المحلي (file://) ما إله origin: نعرّف عن حالنا بنطاق التضمين بدل خطأ 153
   const iframe = document.createElement('iframe');
   iframe.id = 'ytplayer';
   iframe.width = '220';
@@ -738,7 +739,7 @@ window.onYouTubeIframeAPIReady = () => {
       onStateChange: e => {
         if (e.data === YT.PlayerState.ENDED) playSong(true);
         musicOn = e.data === YT.PlayerState.PLAYING;
-        musicBtn.textContent = musicOn ? '⏸ وقّفي هديتك' : '🎵 أغنية مهداة إلك ♡';
+        musicBtn.textContent = musicOn ? (player.isMuted && player.isMuted() ? '🔊 اضغطي للصوت' : '⏸ وقّفي هديتك') : '🎵 أغنية مهداة إلك ♡';
       },
       onError: () => songPanel.classList.add('failed')
     }
@@ -755,12 +756,18 @@ function playSong(fromPart) {
   pending = null;
   if (fromPart) player.seekTo(PART_START, true);
   player.playVideo();
+  if (player.unMute) player.unMute();   // اللمسة اللي وصلتنا لهون تسمح بالصوت — نلغي أي كتم تلقائي
+  if (player.setVolume) player.setVolume(100);
 }
 function pauseSong() {
   pending = null;
   if (playerReady) player.pauseVideo();
 }
-musicBtn.onclick = () => musicOn ? pauseSong() : playSong(false);
+musicBtn.onclick = () => {
+  if (musicOn && player && player.isMuted && player.isMuted()) { player.unMute(); player.setVolume(100); musicBtn.textContent = '⏸ وقّفي هديتك'; }
+  else if (musicOn) pauseSong();
+  else playSong(false);
+};
 document.getElementById('partBtn').onclick = () => playSong(true);
 document.getElementById('hideSong').onclick = () => { pauseSong(); songPanel.classList.remove('show'); };
 
