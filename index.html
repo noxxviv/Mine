@@ -101,6 +101,14 @@
   #song a { display: none; text-align: center; padding: 10px; color: #ffb9d2; }
   #song.failed a { display: block; }
   #song.failed #ytplayer { display: none; }
+  /* hidden-hearts hunt */
+  .hh-wrap { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+  .hh-heart { position: absolute; pointer-events: auto; background: none; border: 0; padding: 8px; font-size: 30px; line-height: 1; color: #ff6fa5; text-shadow: 0 0 12px rgba(255,111,165,.85), 0 2px 6px rgba(0,0,0,.35); cursor: pointer; transform: translate(-50%,-50%); animation: hhPulse 1.6s ease-in-out infinite; }
+  .hh-heart:active { transform: translate(-50%,-50%) scale(1.4); }
+  @keyframes hhPulse { 0%,100% { scale: 1; } 50% { scale: 1.18; } }
+  .hh-chip { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 6; background: rgba(24,8,16,.72); color: #ffd9e8; border: 1px solid rgba(255,180,210,.5); border-radius: 999px; padding: 7px 15px; font-size: 14px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .hh-toast { position: fixed; left: 50%; top: 16%; transform: translate(-50%,-10px); z-index: 7; max-width: 84vw; text-align: center; background: rgba(24,8,16,.86); color: #ffe3ef; border: 1px solid rgba(255,180,210,.65); border-radius: 16px; padding: 12px 18px; font-size: 16px; line-height: 1.5; opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; }
+  .hh-toast.show { opacity: 1; transform: translate(-50%,0); }
 </style>
 </head>
 <body>
@@ -1246,6 +1254,36 @@ function start() {
   document.getElementById('closeSong').addEventListener('click', function () {
     panel.classList.remove('show');   // ✕ يخفي اللوحة فقط؛ الموسيقى تكمل شغالة — الإيقاف صار من زر الهدية (pause her gift)
   });
+})();
+</script>
+<script>
+/* Hidden-hearts hunt: little hearts hide around the page — tap them all. */
+(function () {
+  var TOTAL = 5, MAX = 3, found = 0, active = 0;
+  var wrap = document.createElement('div'); wrap.className = 'hh-wrap'; document.body.appendChild(wrap);
+  var chip = document.createElement('div'); chip.className = 'hh-chip'; document.body.appendChild(chip);
+  var toast = document.createElement('div'); toast.className = 'hh-toast'; document.body.appendChild(toast);
+  var timer = null;
+  function say(msg) { toast.textContent = msg; toast.classList.add('show'); clearTimeout(timer); timer = setTimeout(function () { toast.classList.remove('show'); }, 3400); }
+  function renderChip() { chip.textContent = found >= TOTAL ? '♡ all hidden hearts found ♡' : '♡ hidden hearts: ' + found + '/' + TOTAL; }
+  function spawn() {
+    if (found >= TOTAL || active >= MAX) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'hh-heart'; b.textContent = '♥';
+    b.setAttribute('aria-label', 'a hidden heart — tap it');
+    b.style.left = (9 + Math.random() * 82) + '%';
+    b.style.top = (15 + Math.random() * 64) + '%';
+    wrap.appendChild(b); active++;
+    b.addEventListener('click', function () {
+      found++; active--; b.remove(); renderChip();
+      if (found >= TOTAL) { say('you found them all ♡ every hidden heart was yours all along'); return; }
+      if (found === 1) say('you found a hidden heart ♡ find the rest!');
+      else if (found === TOTAL - 1) say('just one more hidden heart somewhere…');
+      spawn();
+    });
+  }
+  renderChip();
+  setTimeout(function () { spawn(); spawn(); spawn(); }, 1500);
 })();
 </script>
 </body>
