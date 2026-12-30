@@ -1214,7 +1214,7 @@ function start() {
           if (pending !== null) { var fromPart = pending; pending = null; play(fromPart); }
         },
         onStateChange: function (e) {
-          if (e.data === YT.PlayerState.ENDED) { play(true); return; }
+          if (e.data === YT.PlayerState.ENDED) { play(true, panel.classList.contains('show')); return; }
           playing = e.data === YT.PlayerState.PLAYING;
           label.textContent = playing ? (player.isMuted && player.isMuted() ? '🔊 tap for sound' : 'pause her gift ♡') : 'a gift for vivya ♡';
           btn.setAttribute('aria-pressed', playing ? 'true' : 'false');
@@ -1228,8 +1228,8 @@ function start() {
   api.onerror = fail;
   document.head.appendChild(api);
 
-  function play(fromPart) {
-    panel.classList.add('show');
+  function play(fromPart, showPanel) {
+    if (showPanel !== false) panel.classList.add('show');   // closing (✕) فقط يخفي اللوحة — الأغنية تكمل بالخلفية
     if (!ready) { pending = fromPart; return; }
     if (fromPart) player.seekTo(PART_START, true);
     player.playVideo();
@@ -1244,8 +1244,7 @@ function start() {
   document.getElementById('partBtn').addEventListener('click', function () { play(true); });
   document.getElementById('pauseBtn').addEventListener('click', pause);
   document.getElementById('closeSong').addEventListener('click', function () {
-    pause();
-    panel.classList.remove('show');
+    panel.classList.remove('show');   // ✕ يخفي اللوحة فقط؛ الموسيقى تكمل شغالة — الإيقاف صار من زر الهدية (pause her gift)
   });
 })();
 </script>

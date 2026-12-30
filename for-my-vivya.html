@@ -737,7 +737,7 @@ window.onYouTubeIframeAPIReady = () => {
         if (pending !== null) playSong(pending);
       },
       onStateChange: e => {
-        if (e.data === YT.PlayerState.ENDED) playSong(true);
+        if (e.data === YT.PlayerState.ENDED) playSong(true, songPanel.classList.contains('show'));
         musicOn = e.data === YT.PlayerState.PLAYING;
         musicBtn.textContent = musicOn ? (player.isMuted && player.isMuted() ? '🔊 اضغطي للصوت' : '⏸ وقّفي هديتك') : '🎵 أغنية مهداة إلك ♡';
       },
@@ -750,8 +750,8 @@ api.src = 'https://www.youtube.com/iframe_api';
 api.onerror = () => songPanel.classList.add('failed');
 document.head.appendChild(api);
 
-function playSong(fromPart) {
-  songPanel.classList.add('show');
+function playSong(fromPart, showPanel) {
+  if (showPanel !== false) songPanel.classList.add('show');   // إغلاق اللوحة (✕) يخفيها فقط — الأغنية تكمل شغالة بالخلفية
   if (!playerReady) { pending = fromPart; return; }
   pending = null;
   if (fromPart) player.seekTo(PART_START, true);
@@ -769,7 +769,7 @@ musicBtn.onclick = () => {
   else playSong(false);
 };
 document.getElementById('partBtn').onclick = () => playSong(true);
-document.getElementById('hideSong').onclick = () => { pauseSong(); songPanel.classList.remove('show'); };
+document.getElementById('hideSong').onclick = () => { songPanel.classList.remove('show'); };   // ✕ يخفي اللوحة فقط بدون إيقاف — الإيقاف من زر 🎵 الرئيسي
 
 /* ---------- وضع الليل ---------- */
 let isNight = false, night = 0;
